@@ -18,3 +18,21 @@ spec:
     - name: abs
       port: 13378
       targetPort: 13378
+---
+# Dedicated Service for the Jellyfin-compatibility entrance: the platform's
+# ingress maps each entrance host to the Service named after it, so the
+# `silo-jf` entrance (host silo-jf-svc, port 8096) resolves to this one.
+apiVersion: v1
+kind: Service
+metadata:
+  name: silo-jf-svc
+  namespace: '{{ .Release.Namespace }}'
+  labels:
+    app.kubernetes.io/name: silo
+spec:
+  selector:
+    app.kubernetes.io/name: silo
+  ports:
+    - name: jellyfin
+      port: 8096
+      targetPort: 8096

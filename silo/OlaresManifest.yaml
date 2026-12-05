@@ -11,7 +11,7 @@ metadata:
   description: Self-hosted media streaming server for films, series, audiobooks, ebooks, podcasts, and manga.
   appid: silo
   title: Silo
-  version: '0.1.7'
+  version: '0.1.9'
   categories: [Fun]
 
 entrances:
@@ -20,6 +20,18 @@ entrances:
   port: 8080
   icon: https://siloserver.org/web-app-icon-512.png
   title: Silo
+  authLevel: public
+  openMethod: window
+- name: silo-jf
+  host: silo-jf-svc
+  port: 8096
+  icon: https://siloserver.org/web-app-icon-512.png
+  title: Silo Jellyfin
+  # Jellyfin/Emby-compatible endpoint (:8096) for official Jellyfin apps and
+  # Infuse; the compat layer does its own username#profile / password#pin
+  # auth, so the entrance itself stays public. Also serves the Jellyfin web
+  # player when the in-app "Install Web UI" assets are active.
+  # Takes effect only after enabling jellyfin_compat in Silo settings.
   authLevel: public
   openMethod: window
 
@@ -37,6 +49,18 @@ spec:
     - Pluggable libraries, providers, storage backends (local, S3/MinIO), and search (Meilisearch)
     - Runs on the official ghcr.io/silo-server/silo-server image with system PostgreSQL + Redis middleware
   upgradeDescription: |
+    v0.1.9: Adds the discrete 'intel-gpu' accelerator mode so Silo can bind
+    Intel Arc dGPUs (A770 etc.) instead of defaulting to the weaker iGPU
+    device. Deployed with --compute-mode intel-gpu; the compat/template logic
+    treats intel and intel-gpu alike (LIBVA iHD, NVIDIA_VISIBLE_DEVICES=void,
+    dri passthrough on Olares 1.12.6). NOTE: switching compute mode requires
+    reinstalling the app on Olares <= 1.12.7 (mode is fixed at install).
+    v0.1.8: Adds a second public entrance for the Jellyfin-compatible API
+    (`Silo Jellyfin`, port 8096) so official Jellyfin apps and Infuse can
+    reach Silo from anywhere; persists the prepared-download artifacts on the
+    durable silo-data volume (SILO_DOWNLOAD_ARTIFACT_DIR) so they survive
+    restarts instead of being re-prepared. Requires jellyfin_compat enabled
+    in Silo settings for the 8096 entrance to serve content.
     v0.1.7: Adds Intel VA-API/QSV hardware transcoding (mode intel — Arc dGPU or
     iGPU; Olares 1.12.6 passthroughs /dev/dri with LIBVA_DRIVER_NAME=iHD, 1.12.7+
     uses gpu-inject) and declares arm64 support (upstream images are multi-arch).
@@ -115,6 +139,17 @@ spec:
     limitedMemory: 8Gi
     requiredDisk: 1Gi
     limitedDisk: 20Gi
+  - mode: intel-gpu
+    requiredCpu: "1"
+    limitedCpu: "8"
+    requiredMemory: 3Gi
+    limitedMemory: 8Gi
+    requiredDisk: 1Gi
+    limitedDisk: 20Gi
+    # Discrete Intel dGPU (Intel Arc A770 etc.). Discrete-mode quota — decode
+    # + encode surfaces and render buffers sit in the card's VRAM.
+    requiredGPUMemory: 2Gi
+    limitedGPUMemory: 4Gi
   # spec.runAsUser intentionally left OFF: the official silo image has no USER directive
   # (ENTRYPOINT ["silo"] starts as root) and writes its durable data to the always-on system
   # PostgreSQL/Redis middleware plus a read-only media mount, not to a userspace dir that needs

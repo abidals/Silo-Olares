@@ -5,7 +5,8 @@
      official Olares jellyfin chart's accelerator logic. */}}
 {{- $gpuObj := .Values.GPU | default dict }}
 {{- $gpuType := .Values.gpu | default ($gpuObj.Type) | default "cpu" }}
-{{- $isIntelMode := eq $gpuType "intel" }}
+{{- /* intel covers the iGPU (unified) mode; intel-gpu the discrete Arc card. */}}
+{{- $isIntelMode := or (eq $gpuType "intel") (eq $gpuType "intel-gpu") }}
 {{- $isNvidiaMode := eq $gpuType "nvidia" }}
 {{- $supportsGpuInject := false }}
 {{- if .Values.sysVersion }}
@@ -93,6 +94,12 @@ spec:
               value: 'https://{{ $siloDomain }}'
             - name: MEDIA_CONTAINER_ROOT
               value: /mnt/media
+            # Persist the prepared-download artifacts (Downloads/offline prep):
+            # the default scratch dir lives on the pod's emptyDir and is wiped at
+            # every restart, so Silo re-prepared everything afterwards. Keep them
+            # on the durable silo-data mount instead.
+            - name: SILO_DOWNLOAD_ARTIFACT_DIR
+              value: /var/lib/silo/download-artifacts
             {{- if $isNvidiaMode }}
             # NVIDIA driver injection for NVENC (same recipe as upstream
             # docker-compose.nvidia.yml). `video` is the capability that mounts
