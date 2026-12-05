@@ -119,3 +119,18 @@ Submitter of this packaging: **abidals**
 
 - Silo is pre-1.0 software; expect API/UI changes between builds ("latest" tracks `main`).
 - This is an unofficial community packaging; for official docs and support visit <https://siloserver.org/>.
+
+## Updating the app image
+
+The chart intentionally tracks the upstream `ghcr.io/silo-server/silo-server:latest`
+tag with `imagePullPolicy: Always` (Silo ships several builds a day). A chart
+version does **not** need to change when upstream ships a new build — restart
+the app to pull it:
+
+```sh
+olares-cli market restart silo
+```
+
+Database migrations run automatically on startup. Compute mode is fixed at
+install time; changing it requires uninstall/reinstall (app DB resets,
+`drive/Data/silo` userspace data survives).
